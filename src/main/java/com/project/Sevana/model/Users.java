@@ -37,6 +37,17 @@ public class Users {
 	    this.location = location;
 	    this.isverified = isverified;
 	}
+
+	public Users(Long userid, String username, String password, String role, String phone, String location, String isverified, Point locationPoint) {
+	    this.userid = userid;
+	    this.username = username;
+	    this.password = password;
+	    this.role = role;
+	    this.phone = phone;
+	    this.location = location;
+	    this.isverified = isverified;
+	    this.locationPoint = locationPoint;
+	}
 	
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

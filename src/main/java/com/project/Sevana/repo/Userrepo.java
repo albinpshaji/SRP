@@ -61,4 +61,11 @@ public interface Userrepo extends JpaRepository<Users,Long>{
 		                       @Param("offset") int offset);
 	
 	@Query("SELECT new com.project.Sevana.model.Users(u.userid, u.username, u.password, u.role, u.phone, u.location, u.isverified) FROM Users u WHERE u.email = :email")
-	Users findByEmail(@Param("email") String email);}
+	Users findByEmail(@Param("email") String email);
+
+	@Query("SELECT new com.project.Sevana.model.Users(u.userid, u.username, u.password, u.role, u.phone, u.location, u.isverified, u.locationPoint) FROM Users u WHERE u.username = :username")
+	Users findProfileByUsername(@Param("username") String username);
+
+	@Query("SELECT new com.project.Sevana.model.Users(u.userid, u.username, u.password, u.role, u.phone, u.location, u.isverified, u.locationPoint) FROM Users u WHERE u.userid = :userid")
+	Users findProfileByUserid(@Param("userid") Long userid);
+}

@@ -8,10 +8,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.project.Sevana.DTO.LoginresponseDTO;
 import com.project.Sevana.DTO.UserDTO;
-import com.project.Sevana.model.Donations;
 import com.project.Sevana.model.Users;
 import com.project.Sevana.service.Userservice;
 
@@ -26,11 +29,27 @@ public class Usercontroller {
 	}
 	
 	@GetMapping("/users/{userid}")
-	@PreAuthorize("hasAnyAuthority('DONOR','NGO')")
+	@PreAuthorize("hasAnyAuthority('DONOR','NGO','NV_NGO')")
 	public ResponseEntity<UserDTO> getprofiledata(@PathVariable Long userid){
 		UserDTO data = service.getprofiledata(userid);
 		return ResponseEntity.ok(data);
 		
+	}
+
+	@GetMapping("/users/profile/me")
+	@PreAuthorize("hasAnyAuthority('DONOR','NGO','NV_NGO')")
+	public ResponseEntity<UserDTO> getCurrentProfile() {
+		UserDTO data = service.getCurrentProfileData();
+		return ResponseEntity.ok(data);
+	}
+
+	@PutMapping("/users/me")
+	@PreAuthorize("hasAnyAuthority('DONOR','NGO','NV_NGO')")
+	public ResponseEntity<LoginresponseDTO> updateProfile(
+			@RequestPart UserDTO user,
+			@RequestPart(required = false) MultipartFile profilepic) throws Exception {
+		LoginresponseDTO response = service.updateProfile(user, profilepic);
+		return ResponseEntity.ok(response);
 	}
 	
 	@GetMapping("/users")
@@ -40,7 +59,7 @@ public class Usercontroller {
 	}
 	
 	@GetMapping("/user/{usrid}/image")
-	@PreAuthorize("hasAnyAuthority('DONOR','NGO','ADMIN')")
+	@PreAuthorize("hasAnyAuthority('DONOR','NGO','NV_NGO','ADMIN')")
 	public ResponseEntity<byte[]> getimagebyuserid(@PathVariable long usrid){
 		Users usr = service.getuserbyid(usrid);
 		byte[] image = usr.getProfileimagedata();

@@ -18,6 +18,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class Ngos {
+	public Ngos(Long userid, String licenceno, String website) {
+		this.userid = userid;
+		this.licenceno = licenceno;
+		this.website = website;
+	}
 	
 	@Id
 	private Long userid;

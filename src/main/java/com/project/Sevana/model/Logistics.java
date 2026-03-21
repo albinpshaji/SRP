@@ -2,10 +2,14 @@
 package com.project.Sevana.model;
 
 import java.time.LocalDateTime;
+import org.locationtech.jts.geom.Point;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
+import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -39,9 +43,23 @@ public class Logistics {
 
     private LocalDateTime pickupdate;
 
+    private LocalDateTime availabilityStart;
+
+    private LocalDateTime availabilityEnd;
+
+    @Column(nullable = false)
+    private String timePreference = "ANYTIME";
+
+    @Column(nullable = false)
+    private String dayPreference = "ANY_DAY";
+
     private String deliverystatus = "PENDING"; //PENDING ,ACCEPTED,IN_TRANSIT,DELIVERED
 
     private String addressLine;
+
+    @Column(columnDefinition = "geometry(Point, 4326)")
+    @JsonIgnore
+    private Point pickupPoint;
 
     private String proofImageUrl;
 
@@ -58,5 +76,21 @@ public class Logistics {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    @JsonProperty("pickupLatitude")
+    public Double getPickupLatitude() {
+        if (this.pickupPoint != null) {
+            return this.pickupPoint.getY();
+        }
+        return null;
+    }
+
+    @JsonProperty("pickupLongitude")
+    public Double getPickupLongitude() {
+        if (this.pickupPoint != null) {
+            return this.pickupPoint.getX();
+        }
+        return null;
     }
 }

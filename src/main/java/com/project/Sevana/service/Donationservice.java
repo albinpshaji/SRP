@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -28,13 +31,16 @@ public class Donationservice {
 	private final Userrepo userrepo;
 	private final Logisticsrepo logisticsrepo;
 	private final Ngorequirementrepo ngorequirementrepo;
+	private final GeocodingService geocodingService;
+	private final GeometryFactory geometryFactory = new GeometryFactory();
 	
 	@Autowired
-	public Donationservice(Donationrepo donrepo,Userrepo userrepo,Logisticsrepo logisticsrepo,Ngorequirementrepo ngorequirementrepo){
+	public Donationservice(Donationrepo donrepo,Userrepo userrepo,Logisticsrepo logisticsrepo,Ngorequirementrepo ngorequirementrepo, GeocodingService geocodingService){
 		this.donrepo=donrepo;
 		this.userrepo=userrepo;
 		this.logisticsrepo=logisticsrepo;
 		this.ngorequirementrepo=ngorequirementrepo;
+		this.geocodingService = geocodingService;
 	}
 	
 	//to get the authenticateduser from jwtitself(stored in memory) used so that a user cant impersonate as an another person
@@ -64,13 +70,7 @@ public class Donationservice {
 			
 			
 			if (data.getLogistics() != null) {
-				Logistics logistics = new Logistics();
-				logistics.setMethod(data.getLogistics().getMethod());
-				logistics.setAddressLine(data.getLogistics().getAddress_line());
-				logistics.setPickupdate(data.getLogistics().getPickupdate());
-				logistics.setDeliverystatus("PENDING");
-				logistics.setDonation(savedDonation); 
-				
+				Logistics logistics = buildLogistics(data, savedDonation);
 				logisticsrepo.save(logistics); 
 			}
 			return "success";
@@ -119,17 +119,67 @@ public class Donationservice {
 		
 		
 		if (data.getLogistics() != null) {
-			Logistics logistics = new Logistics();
-			logistics.setMethod(data.getLogistics().getMethod());
-			logistics.setAddressLine(data.getLogistics().getAddress_line());
-			logistics.setPickupdate(data.getLogistics().getPickupdate());
-			logistics.setDeliverystatus("PENDING");
-			logistics.setDonation(savedDonation); 
-			
+			Logistics logistics = buildLogistics(data, savedDonation);
 			logisticsrepo.save(logistics); 
 		}
 		
 		return "success";
+	}
+
+	private Logistics buildLogistics(DonationDTO data, Donations donation) {
+		Logistics logistics = new Logistics();
+		logistics.setMethod(data.getLogistics().getMethod());
+		logistics.setPickupdate(data.getLogistics().getPickupdate());
+		logistics.setAvailabilityStart(data.getLogistics().getAvailabilityStart());
+		logistics.setAvailabilityEnd(data.getLogistics().getAvailabilityEnd());
+		logistics.setTimePreference(normalizeTimePreference(data.getLogistics().getTimePreference()));
+		logistics.setDayPreference(normalizeDayPreference(data.getLogistics().getDayPreference()));
+		logistics.setDeliverystatus("PENDING");
+		logistics.setDonation(donation);
+
+		if (logistics.getAvailabilityStart() != null && logistics.getAvailabilityEnd() != null
+				&& logistics.getAvailabilityEnd().isBefore(logistics.getAvailabilityStart())) {
+			throw new IllegalArgumentException("Availability end must be after availability start");
+		}
+
+		if ("Pickup".equalsIgnoreCase(data.getLogistics().getMethod())) {
+			Double pickupLatitude = data.getLogistics().getPickupLatitude();
+			Double pickupLongitude = data.getLogistics().getPickupLongitude();
+			if (pickupLatitude == null || pickupLongitude == null) {
+				throw new IllegalArgumentException("Pickup coordinates are required for pickup logistics");
+			}
+			logistics.setPickupPoint(createPoint(pickupLatitude, pickupLongitude));
+			String addressLine = data.getLogistics().getAddress_line();
+			if (addressLine == null || addressLine.isBlank()) {
+				addressLine = geocodingService.reverseGeocode(pickupLatitude, pickupLongitude);
+			}
+			logistics.setAddressLine(addressLine);
+		} else {
+			logistics.setAddressLine(data.getLogistics().getAddress_line());
+			logistics.setPickupPoint(null);
+		}
+
+		return logistics;
+	}
+
+	private Point createPoint(Double latitude, Double longitude) {
+		Point point = geometryFactory.createPoint(new Coordinate(longitude, latitude));
+		point.setSRID(4326);
+		return point;
+	}
+
+	private String normalizeTimePreference(String value) {
+		if (value == null || value.isBlank()) {
+			return "ANYTIME";
+		}
+		return value.trim().toUpperCase();
+	}
+
+	private String normalizeDayPreference(String value) {
+		if (value == null || value.isBlank()) {
+			return "ANY_DAY";
+		}
+		return value.trim().toUpperCase();
 	}
 
 	public List<Users> showallngos(String role1,String role2) {

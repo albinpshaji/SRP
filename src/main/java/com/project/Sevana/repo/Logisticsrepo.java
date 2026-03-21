@@ -14,7 +14,13 @@ import com.project.Sevana.model.Logistics;
 @Repository
 public interface Logisticsrepo extends JpaRepository<Logistics, Long> {
 
-	@Query(value = "SELECT l.* FROM logistics l JOIN donations d ON l.donationid = d.donationid JOIN users u ON d.recipient_id = u.userid WHERE u.username = :username", nativeQuery = true)
+	@Query("""
+			select l from Logistics l
+			join l.donation d
+			join d.recipient r
+			where r.username = :username
+			order by coalesce(l.availabilityStart, l.pickupdate, l.createdAt), l.createdAt
+			""")
 	List<Logistics> findByDonationRecipientUsername(@Param("username") String username);
 
 	@Modifying

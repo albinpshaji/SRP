@@ -8,13 +8,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 
+import com.project.Sevana.DTO.LoginresponseDTO;
 import com.project.Sevana.DTO.UserDTO;
 import com.project.Sevana.model.Ngos;
 import com.project.Sevana.model.Users;
@@ -114,16 +117,95 @@ public class Userservice {
 	}
 
 	public UserDTO getprofiledata(Long userid) {
-		Users data = repo.findById(userid).orElse(null);
+		Users data = repo.findProfileByUserid(userid);
+		return mapUserToProfileDto(data);
+	}
+
+	public UserDTO getCurrentProfileData() {
+		String username = SecurityContextHolder.getContext().getAuthentication().getName();
+		Users data = repo.findProfileByUsername(username);
+		return mapUserToProfileDto(data);
+	}
+
+	private UserDTO mapUserToProfileDto(Users data) {
+		if (data == null) {
+			return null;
+		}
 		UserDTO user = new UserDTO();
 		user.setUserid(data.getUserid());
 		user.setUsername(data.getUsername());
+		user.setRole(data.getRole());
 		user.setPhone(data.getPhone());
 		user.setLocation(data.getLocation());
+		user.setIsverified(data.getIsverified());
 		user.setLatitude(data.getLatitude());
 		user.setLongitude(data.getLongitude());
 		
+		if ("NGO".equals(data.getRole()) || "NV_NGO".equals(data.getRole())) {
+			Ngos ngo = nrepo.findProfileMetaByUserid(data.getUserid());
+			if (ngo != null) {
+				user.setLicenceno(ngo.getLicenceno());
+				user.setWebsite(ngo.getWebsite());
+			}
+		}
+		
 		return user;
+	}
+
+	@Transactional
+	public LoginresponseDTO updateProfile(UserDTO user, MultipartFile profilepic) throws IOException {
+		Users existingUser = getAuthenticatedUserEntity();
+		if (existingUser == null) {
+			throw new RuntimeException("Authenticated user not found");
+		}
+
+		String requestedUsername = trimToNull(user.getUsername());
+		if (requestedUsername == null || requestedUsername.length() < 3) {
+			throw new RuntimeException("Username must be at least 3 characters");
+		}
+
+		if (!requestedUsername.equals(existingUser.getUsername())) {
+			Users conflictingUser = repo.findByUsername(requestedUsername);
+			if (conflictingUser != null && !conflictingUser.getUserid().equals(existingUser.getUserid())) {
+				throw new RuntimeException("Username already taken");
+			}
+			existingUser.setUsername(requestedUsername);
+		}
+
+		String phone = trimToNull(user.getPhone());
+		if (phone == null || !phone.matches("\\d{10}")) {
+			throw new RuntimeException("Phone number must be exactly 10 digits");
+		}
+		existingUser.setPhone(phone);
+		existingUser.setLocation(trimToNull(user.getLocation()));
+
+		if (user.getLatitude() != null && user.getLongitude() != null) {
+			existingUser.setLocationPoint(createPoint(user.getLatitude(), user.getLongitude()));
+			if (existingUser.getLocation() == null || existingUser.getLocation().isBlank()) {
+				String resolvedAddress = geocodingService.reverseGeocode(user.getLatitude(), user.getLongitude());
+				if (resolvedAddress != null && !resolvedAddress.isBlank()) {
+					existingUser.setLocation(resolvedAddress);
+				}
+			}
+		} else if (user.getLatitude() != null || user.getLongitude() != null) {
+			throw new RuntimeException("Both latitude and longitude are required");
+		}
+
+		if (profilepic != null && !profilepic.isEmpty()) {
+			existingUser.setProfileimagedata(profilepic.getBytes());
+			existingUser.setProfileimagename(profilepic.getOriginalFilename());
+			existingUser.setProfileimagetype(profilepic.getContentType());
+		}
+
+		if ("NGO".equals(existingUser.getRole()) || "NV_NGO".equals(existingUser.getRole())) {
+			nrepo.updateProfileMeta(
+					existingUser.getUserid(),
+					trimToNull(user.getLicenceno()),
+					trimToNull(user.getWebsite()));
+		}
+
+		Users savedUser = repo.save(existingUser);
+		return new LoginresponseDTO(jwtservice.generatetoken(savedUser.getUsername()), savedUser.getRole(), savedUser.getUserid());
 	}
 
 	public com.project.Sevana.DTO.LoginresponseDTO completeProfile(UserDTO user, MultipartFile proof, MultipartFile profilepic, jakarta.servlet.http.HttpServletRequest request) throws IOException {
@@ -187,7 +269,7 @@ public class Userservice {
 		
 		// Handle role-specific logic
 		if ("NGO".equals(user.getRole())) {
-			existingUser.setRole("NV_NGO"); // Not verified NGO
+			existingUser.setRole("NV_NGO"); 
 			if (proof != null && !proof.isEmpty()) {
 				Ngos ngo = new Ngos();
 				ngo.setLicenceno(user.getLicenceno());
@@ -211,6 +293,30 @@ public class Userservice {
 			String newToken = jwtservice.generatetoken(savedUser.getUsername());
 			return new com.project.Sevana.DTO.LoginresponseDTO(newToken, savedUser.getRole(), savedUser.getUserid());
 		}
+	}
+
+	private Users getAuthenticatedUserEntity() {
+		String username = SecurityContextHolder.getContext().getAuthentication().getName();
+		Users authenticatedUser = repo.findByUsername(username);
+		if (authenticatedUser == null) {
+			return null;
+		}
+		return repo.findById(authenticatedUser.getUserid()).orElse(null);
+	}
+
+	private Point createPoint(Double latitude, Double longitude) {
+		GeometryFactory geometryFactory = new GeometryFactory();
+		Point point = geometryFactory.createPoint(new Coordinate(longitude, latitude));
+		point.setSRID(4326);
+		return point;
+	}
+
+	private String trimToNull(String value) {
+		if (value == null) {
+			return null;
+		}
+		String trimmed = value.trim();
+		return trimmed.isEmpty() ? null : trimmed;
 	}
 
 }

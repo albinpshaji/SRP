@@ -22,6 +22,18 @@ public class GlobalExceptionHandler {
 			e.printStackTrace();
 			return ResponseEntity.status(HttpStatus.FORBIDDEN).body("access to this is denied");
 	}
+
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<String> handleBadRequest(IllegalArgumentException e) {
+			e.printStackTrace();
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+	}
+
+	@ExceptionHandler(IllegalStateException.class)
+	public ResponseEntity<String> handleUnavailableState(IllegalStateException e) {
+			e.printStackTrace();
+			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
+	}
 	
 	@ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleGeneralError(Exception e) {
