@@ -42,7 +42,7 @@ public class Securityconfig {
 	public SecurityFilterChain securityfilterchain(HttpSecurity http) throws Exception{
 		http.csrf(csrf->csrf.disable());
 		http.cors(Customizer.withDefaults());
-		http.authorizeHttpRequests(requests->requests.requestMatchers("/register/**","/login/**","/not-found","/api/locations/**","/auth/**","/health").
+		http.authorizeHttpRequests(requests->requests.requestMatchers("/register/**","/login/**","/not-found","/api/locations/**","/auth/**","/health","/ai/website-chat").
 				permitAll().anyRequest().authenticated());
 		http.httpBasic(Customizer.withDefaults());
 		http.sessionManagement(session->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
