@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClient;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.Sevana.DTO.AiRequirementMatchPreviewRequestDTO;
+import com.project.Sevana.DTO.ai.AiRequirementMatchPreviewRequestDTO;
 
 @Service
 public class GeminiAiClient implements AiClient {

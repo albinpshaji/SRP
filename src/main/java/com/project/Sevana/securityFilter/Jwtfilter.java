@@ -11,8 +11,8 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.project.Sevana.service.Jwtservice;
-import com.project.Sevana.service.Myuserdetailsservice;
+import com.project.Sevana.service.user.Jwtservice;
+import com.project.Sevana.service.user.Myuserdetailsservice;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

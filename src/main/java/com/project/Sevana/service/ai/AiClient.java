@@ -2,7 +2,7 @@ package com.project.Sevana.service.ai;
 
 import java.util.List;
 
-import com.project.Sevana.DTO.AiRequirementMatchPreviewRequestDTO;
+import com.project.Sevana.DTO.ai.AiRequirementMatchPreviewRequestDTO;
 
 public interface AiClient {
     boolean isEnabled();
